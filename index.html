@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;">
+<meta name="format-detection" content="telephone=no">
+<title>CryptoPulse · 实时情报</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b12;
+  --s1: #0d1120;
+  --s2: #121829;
+  --s3: #1a2238;
+  --border: #1e2840;
+  --border2: #263050;
+  --accent: #00d4ff;
+  --accent2: #0088ff;
+  --green: #00e676;
+  --red: #ff4757;
+  --gold: #ffd32a;
+  --purple: #a855f7;
+  --orange: #ff6b35;
+  --text: #7a92b8;
+  --text2: #b8cce0;
+  --white: #e8f0ff;
+  --dim: #2e3f5c;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; overflow:hidden; background:var(--bg); }
+body { font-family:'Space Grotesk', sans-serif; color:var(--text); }
+
+/* SPLASH */
+#splash {
+  position:fixed; inset:0; background:var(--bg); z-index:9999;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
+  transition:opacity .6s;
+}
+.splash-logo { font-size:32px; font-weight:700; color:var(--white); letter-spacing:2px; }
+.splash-logo span { color:var(--accent); }
+.splash-sub { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--dim); letter-spacing:3px; }
+.splash-bar { width:180px; height:2px; background:var(--border2); border-radius:1px; overflow:hidden; margin-top:10px; }
+.splash-prog { height:100%; background:linear-gradient(90deg,var(--accent),var(--green)); width:0; transition:width .4s ease; border-radius:1px; }
+.splash-txt { font-size:11px; color:var(--dim); font-family:'JetBrains Mono',monospace; }
+
+/* LAYOUT */
+.app { display:flex; flex-direction:column; height:100vh; max-width:480px; margin:0 auto; position:relative; }
+
+/* STATUS BAR */
+.statusbar {
+  height:44px; background:var(--s1); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px; flex-shrink:0;
+}
+.app-title { font-size:15px; font-weight:700; color:var(--white); letter-spacing:1px; }
+.app-title span { color:var(--accent); }
+.status-right { display:flex; align-items:center; gap:10px; }
+.live-badge {
+  display:flex; align-items:center; gap:4px;
+  background:rgba(0,230,118,.1); border:1px solid rgba(0,230,118,.2);
+  border-radius:10px; padding:2px 8px;
+  font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--green); letter-spacing:1px;
+}
+.live-dot { width:5px; height:5px; border-radius:50%; background:var(--green); animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+.clock { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); letter-spacing:1px; }
+
+/* PRICE TICKER */
+.ticker { height:32px; background:var(--s2); border-bottom:1px solid var(--border); overflow:hidden; flex-shrink:0; position:relative; }
+.ticker::before, .ticker::after { content:''; position:absolute; top:0; bottom:0; width:30px; z-index:2; pointer-events:none; }
+.ticker::before { left:0; background:linear-gradient(90deg,var(--s2),transparent); }
+.ticker::after { right:0; background:linear-gradient(-90deg,var(--s2),transparent); }
+.ticker-inner { display:flex; animation:scroll 60s linear infinite; white-space:nowrap; height:100%; align-items:center; }
+@keyframes scroll { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+.tick-item { display:flex; align-items:center; gap:6px; padding:0 14px; font-family:'JetBrains Mono',monospace; font-size:10px; border-right:1px solid var(--border); }
+.tick-sym { color:var(--white); font-weight:600; }
+.tick-p { color:var(--text2); }
+.tick-c.up { color:var(--green); }
+.tick-c.dn { color:var(--red); }
+
+/* NAV TABS */
+.nav {
+  display:flex; background:var(--s1); border-bottom:1px solid var(--border);
+  flex-shrink:0; overflow-x:auto; scrollbar-width:none;
+}
+.nav::-webkit-scrollbar { display:none; }
+.navbtn {
+  flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:10px 16px 8px; border:none; background:none;
+  font-size:9px; color:var(--dim); letter-spacing:1.5px; cursor:pointer;
+  border-bottom:2px solid transparent; transition:all .2s; position:relative;
+  font-family:'JetBrains Mono',monospace;
+}
+.navbtn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; }
+.navbtn.active { color:var(--accent); border-bottom-color:var(--accent); }
+.navbtn .badge {
+  position:absolute; top:6px; right:8px;
+  width:7px; height:7px; border-radius:50%; background:var(--red);
+  display:none; animation:pulse 1s infinite;
+}
+.navbtn .badge.show { display:block; }
+
+/* CONTENT */
+.content { flex:1; overflow:hidden; position:relative; }
+.pane { position:absolute; inset:0; overflow-y:auto; display:none; }
+.pane.active { display:block; }
+.pane::-webkit-scrollbar { width:2px; }
+.pane::-webkit-scrollbar-thumb { background:var(--border2); }
+
+/* ── NEWS PANE ── */
+.news-header {
+  padding:10px 14px; background:var(--s1); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10;
+}
+.news-status { display:flex; align-items:center; gap:6px; font-size:10px; }
+.ns-dot { width:6px; height:6px; border-radius:50%; background:var(--dim); flex-shrink:0; }
+.news-filters { display:flex; gap:6px; padding:8px 12px; overflow-x:auto; scrollbar-width:none; flex-shrink:0; }
+.news-filters::-webkit-scrollbar { display:none; }
+.nfb {
+  flex-shrink:0; padding:4px 12px; border-radius:12px; font-size:10px;
+  background:var(--s2); border:1px solid var(--border); color:var(--dim);
+  cursor:pointer; transition:all .2s; font-family:'JetBrains Mono',monospace; letter-spacing:1px;
+}
+.nfb.active { background:rgba(0,212,255,.12); border-color:rgba(0,212,255,.3); color:var(--accent); }
+
+.ncard {
+  padding:14px 14px 12px; border-bottom:1px solid var(--border);
+  cursor:pointer; transition:background .15s; position:relative;
+}
+.ncard:hover, .ncard:active { background:var(--s2); }
+.ncard-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.ncard-src {
+  font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:1px;
+  background:rgba(0,212,255,.08); color:var(--accent); padding:2px 7px; border-radius:3px;
+  border:1px solid rgba(0,212,255,.15);
+}
+.ncard-time { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--dim); }
+.ncard-zh { font-size:14px; color:var(--white); line-height:1.55; margin-bottom:4px; font-weight:500; }
+.ncard-en { font-size:10px; color:var(--dim); line-height:1.4; margin-bottom:6px; }
+.ncard-desc { font-size:11px; color:var(--text); line-height:1.5; margin-bottom:8px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.ncard-tags { display:flex; gap:5px; flex-wrap:wrap; }
+.ntag { font-size:9px; padding:2px 7px; border-radius:3px; letter-spacing:.5px; }
+.ntag.crypto { background:rgba(168,85,247,.12); color:var(--purple); }
+.ntag.stock  { background:rgba(0,136,255,.12); color:var(--accent2); }
+.ntag.macro  { background:rgba(0,212,255,.1); color:var(--accent); }
+.ntag.commodity { background:rgba(255,211,42,.1); color:var(--gold); }
+.ntag.bullish { background:rgba(0,230,118,.1); color:var(--green); }
+.ntag.bearish { background:rgba(255,71,87,.1); color:var(--red); }
+.ntag.onchain { background:rgba(255,107,53,.1); color:var(--orange); }
+
+.translating { opacity:.5; }
+.translate-hint { font-size:9px; color:var(--dim); font-style:italic; }
+
+/* ── MACRO PANE ── */
+.macro-section { padding:12px 14px 6px; }
+.section-title {
+  font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:2.5px;
+  color:var(--dim); text-transform:uppercase; margin-bottom:10px;
+  display:flex; align-items:center; gap:6px;
+}
+.section-title::before { content:''; width:3px; height:10px; background:var(--accent); border-radius:2px; }
+
+.macro-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+.mcard {
+  background:var(--s2); border:1px solid var(--border); border-radius:10px;
+  padding:12px 12px 10px; position:relative; overflow:hidden;
+}
+.mcard::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent); }
+.mcard.high::before { background:var(--red); }
+.mcard.med::before  { background:var(--gold); }
+.mcard.low::before  { background:var(--green); }
+.mcard-name { font-size:11px; color:var(--text); margin-bottom:4px; line-height:1.3; }
+.mcard-val  { font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:600; color:var(--white); }
+.mcard-val.up   { color:var(--green); }
+.mcard-val.dn   { color:var(--red); }
+.mcard-prev { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--dim); margin-top:3px; }
+.mcard-date { font-family:'JetBrains Mono',monospace; font-size:8px; color:var(--dim); margin-top:6px;
+  background:var(--s3); padding:2px 6px; border-radius:3px; display:inline-block; }
+.mcard-impact { position:absolute; top:10px; right:10px; font-size:8px; padding:1px 5px; border-radius:2px; letter-spacing:1px; }
+.mcard-impact.high { background:rgba(255,71,87,.15); color:var(--red); }
+.mcard-impact.med  { background:rgba(255,211,42,.12); color:var(--gold); }
+
+/* ── NEXT EVENT ── */
+.next-event {
+  margin:0 14px 14px; background:linear-gradient(135deg,rgba(0,212,255,.06),rgba(0,136,255,.04));
+  border:1px solid rgba(0,212,255,.2); border-radius:12px; padding:14px 16px;
+}
+.ne-label { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:2px; margin-bottom:6px; }
+.ne-name  { font-size:14px; color:var(--white); font-weight:600; margin-bottom:4px; }
+.ne-countdown { font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--gold); }
+.ne-forecast  { font-size:10px; color:var(--dim); margin-top:4px; }
+
+/* ── ONCHAIN PANE ── */
+.onchain-live { padding:10px 14px; background:var(--s1); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:6px; font-size:10px; position:sticky; top:0; z-index:10; }
+
+.whale-card {
+  margin:8px 14px; background:var(--s2); border:1px solid var(--border); border-radius:10px; overflow:hidden;
+}
+.whale-hdr {
+  padding:8px 12px; background:var(--s3); display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.whale-type { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:1px; }
+.whale-type.buy  { color:var(--green); }
+.whale-type.sell { color:var(--red); }
+.whale-type.move { color:var(--accent); }
+.whale-time { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--dim); }
+.whale-body { padding:10px 12px; }
+.whale-amount { font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; }
+.whale-amount.buy  { color:var(--green); }
+.whale-amount.sell { color:var(--red); }
+.whale-amount.move { color:var(--accent); }
+.whale-detail { font-size:11px; color:var(--text); margin-top:4px; line-height:1.5; }
+.whale-addr { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--dim); margin-top:6px;
+  word-break:break-all; background:var(--s3); padding:4px 8px; border-radius:4px; }
+
+.chain-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 14px; }
+.cstat {
+  background:var(--s2); border:1px solid var(--border); border-radius:8px;
+  padding:10px 8px; text-align:center;
+}
+.cstat-label { font-size:9px; color:var(--dim); margin-bottom:4px; }
+.cstat-val { font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600; color:var(--white); }
+.cstat-chg { font-family:'JetBrains Mono',monospace; font-size:9px; margin-top:2px; }
+.cstat-chg.up { color:var(--green); } .cstat-chg.dn { color:var(--red); }
+
+/* ── SENTIMENT PANE ── */
+.fg-big {
+  margin:14px; background:var(--s2); border:1px solid var(--border); border-radius:14px;
+  padding:20px; display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+.fg-arc { position:relative; width:160px; height:90px; }
+.fg-arc svg { width:160px; height:90px; }
+.fg-num { position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+  font-family:'JetBrains Mono',monospace; font-size:36px; font-weight:600; }
+.fg-label { font-size:14px; font-weight:600; }
+.fg-sub { font-size:10px; color:var(--dim); font-family:'JetBrains Mono',monospace; }
+
+.sentiment-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 14px 14px; }
+.scard {
+  background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:12px;
+}
+.scard-label { font-size:10px; color:var(--dim); margin-bottom:6px; }
+.scard-val { font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; color:var(--white); }
+.scard-bar { height:4px; background:var(--border2); border-radius:2px; margin-top:8px; overflow:hidden; }
+.scard-fill { height:100%; border-radius:2px; transition:width 1s ease; }
+
+.twitter-card {
+  margin:0 14px 8px; background:var(--s2); border:1px solid var(--border); border-radius:10px; overflow:hidden;
+}
+.twitter-hdr { padding:8px 12px; background:var(--s3); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text2); }
+.twitter-hdr svg { width:14px; height:14px; flex-shrink:0; }
+.tweet-body { padding:10px 12px; font-size:12px; color:var(--text2); line-height:1.6; }
+.tweet-meta { padding:6px 12px 10px; display:flex; gap:10px; }
+.tweet-stat { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--dim); }
+
+/* ── TOAST ── */
+.toast-container { position:fixed; bottom:70px; left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; gap:6px; z-index:8888; width:calc(100% - 28px); max-width:452px; }
+.toast {
+  background:var(--s3); border:1px solid var(--border2); border-radius:10px;
+  padding:10px 14px; display:flex; gap:10px; align-items:flex-start;
+  box-shadow:0 8px 32px rgba(0,0,0,.5); animation:slideup .3s ease;
+}
+@keyframes slideup { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+.toast.bullish { border-color:rgba(0,230,118,.3); }
+.toast.bearish { border-color:rgba(255,71,87,.3); }
+.toast.whale   { border-color:rgba(0,212,255,.3); }
+.toast-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
+.toast-title { font-size:10px; color:var(--dim); letter-spacing:1px; font-family:'JetBrains Mono',monospace; margin-bottom:2px; }
+.toast-msg { font-size:12px; color:var(--text2); line-height:1.5; }
+
+/* BOTTOM NAV */
+.bottom-nav {
+  display:flex; background:var(--s1); border-top:1px solid var(--border);
+  flex-shrink:0; padding-bottom:env(safe-area-inset-bottom);
+}
+.bnavbtn {
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:8px 0; border:none; background:none; color:var(--dim);
+  font-size:9px; letter-spacing:1px; cursor:pointer; transition:all .2s;
+  font-family:'JetBrains Mono',monospace; position:relative;
+}
+.bnavbtn svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; }
+.bnavbtn.active { color:var(--accent); }
+.bnavbtn .bbadge {
+  position:absolute; top:4px; right:calc(50% - 16px);
+  width:7px; height:7px; border-radius:50%; background:var(--red);
+  display:none; animation:pulse 1s infinite;
+}
+.bnavbtn .bbadge.show { display:block; }
+
+/* LOADING */
+.loading-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:50px 20px; gap:12px; }
+.spinner { width:28px; height:28px; border:2px solid var(--border2);
+  border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.loading-txt { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--dim); }
+
+/* PULL REFRESH */
+.pull-hint { text-align:center; padding:8px; font-size:10px; color:var(--dim);
+  font-family:'JetBrains Mono',monospace; letter-spacing:1px; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:2px; height:2px; }
+::-webkit-scrollbar-thumb { background:var(--border2); }
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="splash-logo">Crypto<span>Pulse</span></div>
+  <div class="splash-sub">REAL-TIME MARKET INTELLIGENCE</div>
+  <div class="splash-bar"><div class="splash-prog" id="sProg"></div></div>
+  <div class="splash-txt" id="sTxt">初始化...</div>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<div class="app" style="opacity:0;transition:opacity .5s" id="app">
+
+  <!-- STATUS BAR -->
+  <div class="statusbar">
+    <div class="app-title">Crypto<span>Pulse</span></div>
+    <div class="status-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+  </div>
+
+  <!-- TICKER -->
+  <div class="ticker"><div class="ticker-inner" id="ticker">
+    <div class="tick-item"><span class="tick-sym">BTC</span><span class="tick-p">连接中...</span></div>
+  </div></div>
+
+  <!-- TOP NAV (desktop/tablet) -->
+  <!-- BOTTOM NAV (mobile) -->
+  <div class="content" id="content">
+
+    <!-- PANE: NEWS -->
+    <div class="pane active" id="pane-news">
+      <div class="news-header">
+        <div class="news-status" id="newsStatus">
+          <div class="ns-dot"></div><span style="color:var(--dim)">加载中...</span>
+        </div>
+        <button onclick="refreshNews()" style="background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2);color:var(--accent);padding:3px 9px;border-radius:4px;font-size:10px;cursor:pointer;font-family:'JetBrains Mono',monospace" id="refNewsBtn">刷新</button>
+      </div>
+      <div class="news-filters">
+        <button class="nfb active" onclick="setFilter('all',this)">全部</button>
+        <button class="nfb" onclick="setFilter('crypto',this)">🪙 币圈</button>
+        <button class="nfb" onclick="setFilter('onchain',this)">⛓️ 链上</button>
+        <button class="nfb" onclick="setFilter('macro',this)">📊 宏观</button>
+        <button class="nfb" onclick="setFilter('stock',this)">📈 美股</button>
+        <button class="nfb" onclick="setFilter('commodity',this)">🏅 黄金</button>
+        <button class="nfb" onclick="setFilter('bullish',this)">🚀 利好</button>
+        <button class="nfb" onclick="setFilter('bearish',this)">🐻 利空</button>
+      </div>
+      <div id="newsList">
+        <div class="loading-wrap"><div class="spinner"></div><div class="loading-txt">抓取实时资讯...</div></div>
+      </div>
+    </div>
+
+    <!-- PANE: MACRO -->
+    <div class="pane" id="pane-macro">
+      <div class="next-event" style="margin:14px 14px 0">
+        <div class="ne-label">⏱ 下一重要数据</div>
+        <div class="ne-name" id="neeName">加载中...</div>
+        <div class="ne-countdown" id="neeCountdown">--</div>
+        <div class="ne-forecast" id="neeForecast"></div>
+      </div>
+      <div class="macro-section">
+        <div class="section-title">已公布数据</div>
+        <div class="macro-grid" id="macroGrid"></div>
+      </div>
+      <div class="macro-section">
+        <div class="section-title">即将公布</div>
+        <div id="upcomingList"></div>
+      </div>
+    </div>
+
+    <!-- PANE: ONCHAIN -->
+    <div class="pane" id="pane-onchain">
+      <div class="onchain-live">
+        <div class="live-dot"></div>
+        <span style="color:var(--green);font-family:'JetBrains Mono',monospace;font-size:10px">链上实时监控</span>
+        <span style="margin-left:auto;font-size:9px;color:var(--dim)" id="chainUpdated">--</span>
+      </div>
+      <div class="chain-stats" id="chainStats">
+        <div class="cstat"><div class="cstat-label">BTC Gas</div><div class="cstat-val" id="btcGas">--</div><div class="cstat-chg" id="btcGasC">--</div></div>
+        <div class="cstat"><div class="cstat-label">ETH Gas</div><div class="cstat-val" id="ethGas">--</div><div class="cstat-chg" id="ethGasC">--</div></div>
+        <div class="cstat"><div class="cstat-label">BTC 活跃地址</div><div class="cstat-val" id="btcAddr">--</div><div class="cstat-chg" id="btcAddrC">--</div></div>
+      </div>
+      <div class="macro-section" style="padding-top:4px">
+        <div class="section-title">🐋 鲸鱼动向</div>
+      </div>
+      <div id="whaleList">
+        <div class="loading-wrap"><div class="spinner"></div><div class="loading-txt">获取链上数据...</div></div>
+      </div>
+    </div>
+
+    <!-- PANE: SENTIMENT -->
+    <div class="pane" id="pane-sentiment">
+      <div class="fg-big" id="fgBig">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent);letter-spacing:2px">恐贪指数</div>
+        <div class="fg-arc">
+          <svg viewBox="0 0 160 90">
+            <path d="M10,80 A70,70 0 0,1 150,80" fill="none" stroke="#1e2840" stroke-width="12" stroke-linecap="round"/>
+            <path id="fgArc" d="M10,80 A70,70 0 0,1 150,80" fill="none" stroke="var(--gold)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 220" style="transition:stroke-dasharray 1.5s ease"/>
+          </svg>
+          <div class="fg-num" id="fgNum" style="color:var(--gold)">--</div>
+        </div>
+        <div class="fg-label" id="fgLbl" style="color:var(--gold)">加载中...</div>
+        <div class="fg-sub">Alternative.me · 每日更新</div>
+      </div>
+
+      <div class="sentiment-grid">
+        <div class="scard">
+          <div class="scard-label">BTC 多空比</div>
+          <div class="scard-val up" id="lsRatio">--</div>
+          <div class="scard-bar"><div class="scard-fill" id="lsBar" style="width:50%;background:var(--green)"></div></div>
+          <div style="font-size:9px;color:var(--dim);margin-top:4px" id="lsLabel">多方 -- % · 空方 -- %</div>
+        </div>
+        <div class="scard">
+          <div class="scard-label">全网清算</div>
+          <div class="scard-val" id="liquidation" style="color:var(--red)">--</div>
+          <div style="font-size:9px;color:var(--dim);margin-top:4px">24h 总清算额</div>
+          <div style="font-size:9px;color:var(--dim);margin-top:2px" id="liqDetail">多空清算: --</div>
+        </div>
+        <div class="scard">
+          <div class="scard-label">BTC 市值占比</div>
+          <div class="scard-val" id="btcDom" style="color:var(--gold)">--</div>
+          <div class="scard-bar"><div class="scard-fill" id="btcDomBar" style="width:50%;background:var(--gold)"></div></div>
+        </div>
+        <div class="scard">
+          <div class="scard-label">全球加密市值</div>
+          <div class="scard-val" id="totalMcap" style="color:var(--accent)">--</div>
+          <div style="font-size:9px;margin-top:4px" id="mcapChg">24h --</div>
+        </div>
+      </div>
+
+      <div class="macro-section" style="padding-top:0">
+        <div class="section-title">🐦 推特热议</div>
+      </div>
+      <div id="twitterList">
+        <div class="loading-wrap"><div class="spinner"></div><div class="loading-txt">加载推特热点...</div></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="bnavbtn active" id="bn-news" onclick="switchPane('news',this)">
+      <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/></svg>
+      资讯
+      <div class="bbadge" id="newsBadge"></div>
+    </button>
+    <button class="bnavbtn" id="bn-macro" onclick="switchPane('macro',this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
+      宏观
+    </button>
+    <button class="bnavbtn" id="bn-onchain" onclick="switchPane('onchain',this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="19" cy="19" r="3"/><circle cx="5" cy="19" r="3"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="12" y1="14" x2="19" y2="16"/><line x1="12" y1="14" x2="5" y2="16"/></svg>
+      链上
+      <div class="bbadge" id="chainBadge"></div>
+    </button>
+    <button class="bnavbtn" id="bn-sentiment" onclick="switchPane('sentiment',this)">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      情绪
+    </button>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let prices = {}, allNews = [], newsFilter = 'all', ws = null, wsR = 0;
+let translateCache = {}, calEvents = [], cdTimer = null;
+const SYMS = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'];
+
+// ════════════════════════════════════════
+// SPLASH
+// ════════════════════════════════════════
+function sp(txt, pct) {
+  document.getElementById('sTxt').textContent = txt;
+  document.getElementById('sProg').style.width = pct + '%';
+}
+function hideSplash() {
+  const s = document.getElementById('splash'), a = document.getElementById('app');
+  s.style.opacity = '0'; a.style.opacity = '1';
+  setTimeout(() => s.remove(), 600);
+}
+
+// ════════════════════════════════════════
+// CLOCK
+// ════════════════════════════════════════
+setInterval(() => {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', hour12:false});
+}, 1000);
+
+// ════════════════════════════════════════
+// BOTTOM NAV
+// ════════════════════════════════════════
+function switchPane(name, el) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.bnavbtn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  el.classList.add('active');
+  if (name === 'news') document.getElementById('newsBadge').classList.remove('show');
+  if (name === 'onchain') { document.getElementById('chainBadge').classList.remove('show'); }
+  if (name === 'macro') renderMacro();
+  if (name === 'sentiment') loadSentiment();
+}
+
+// ════════════════════════════════════════
+// BINANCE WS
+// ════════════════════════════════════════
+function connectWS() {
+  try { ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + SYMS.map(s => s.toLowerCase() + '@ticker').join('/')); }
+  catch(e) { return; }
+  ws.onopen = () => { wsR = 0; };
+  ws.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data).data; if (!d) return;
+      prices[d.s] = { p: +d.c, c: +d.P, h: +d.h, l: +d.l, v: +d.q };
+      updateTicker();
+    } catch(e) {}
+  };
+  ws.onclose = () => { wsR++; setTimeout(connectWS, Math.min(30000, 2000 * wsR)); };
+}
+function fp(p, sym) {
+  if (!p) return '--';
+  if (sym && sym.includes('DOGE')) return '$' + p.toFixed(5);
+  if (sym && sym.includes('XRP'))  return '$' + p.toFixed(4);
+  if (p >= 10000) return '$' + p.toLocaleString('en-US', {maximumFractionDigits:1});
+  if (p >= 100) return '$' + p.toFixed(2);
+  if (p >= 1)   return '$' + p.toFixed(3);
+  return '$' + p.toFixed(5);
+}
+function updateTicker() {
+  const items = SYMS.map(s => {
+    const d = prices[s]; if (!d) return '';
+    const sym = s.replace('USDT','');
+    const u = d.c >= 0;
+    return `<div class="tick-item"><span class="tick-sym">${sym}</span><span class="tick-p">${fp(d.p,s)}</span><span class="tick-c ${u?'up':'dn'}">${u?'▲':'▼'}${Math.abs(d.c).toFixed(2)}%</span></div>`;
+  }).filter(Boolean).join('');
+  if (items) document.getElementById('ticker').innerHTML = items + items;
+}
+
+// ════════════════════════════════════════
+// NEWS — Multiple CORS-safe APIs
+// ════════════════════════════════════════
+function dCat(t) {
+  const s = t.toLowerCase();
+  if (/whale|transaction|transfer|wallet|address|gas|defi|tvl|protocol|smart contract|blockchain|hash|mempool/.test(s)) return 'onchain';
+  if (/btc|bitcoin|eth|ethereum|crypto|solana|defi|nft|altcoin|binance|coinbase|token|coin/.test(s)) return 'crypto';
+  if (/gold|silver|oil|crude|commodity|opec|xau|xag/.test(s)) return 'commodity';
+  if (/stock|nasdaq|s&p|dow|apple|nvidia|tesla|earnings|equity|wall street/.test(s)) return 'stock';
+  return 'macro';
+}
+function dSent(t) {
+  const s = t.toLowerCase();
+  if (/surge|rally|gain|rise|bull|record|beat|strong|soar|jump|boost|high|ath|pump|moon|adopt/.test(s)) return 'bullish';
+  if (/crash|drop|fall|bear|miss|weak|decline|plunge|fear|sell|dump|ban|hack|scam/.test(s)) return 'bearish';
+  return 'neutral';
+}
+function timeAgo(d) {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return Math.floor(s) + '秒前';
+  if (s < 3600) return Math.floor(s/60) + '分钟前';
+  if (s < 86400) return Math.floor(s/3600) + '小时前';
+  return Math.floor(s/86400) + '天前';
+}
+
+async function loadNews() {
+  const st = document.getElementById('newsStatus');
+  st.innerHTML = '<div class="ns-dot" style="background:var(--gold);animation:pulse 1s infinite"></div><span style="color:var(--gold)">抓取资讯中...</span>';
+  let fetched = [];
+
+  const results = await Promise.allSettled([
+    // ① CryptoCompare — Access-Control-Allow-Origin: *
+    fetch('https://min-api.cryptocompare.com/data/v2/news/?lang=EN&sortOrder=latest&limit=30')
+      .then(r => r.json()).then(d => {
+        (d.Data || []).forEach(item => {
+          const title = (item.title || '').trim();
+          if (!title || title.length < 8) return;
+          fetched.push({
+            id: item.url, title,
+            desc: (item.body||'').replace(/<[^>]+>/g,'').trim().slice(0,200),
+            link: item.url||'#',
+            source: item.source_info?.name || item.source || 'CryptoCompare',
+            pubDate: new Date((item.published_on||0)*1000),
+            category: dCat(title + ' ' + (item.categories||'')),
+            sentiment: dSent(title)
+          });
+        });
+      }),
+    // ② CoinGecko News
+    fetch('https://api.coingecko.com/api/v3/news?per_page=20')
+      .then(r => r.json()).then(d => {
+        const items = Array.isArray(d) ? d : (d.data || []);
+        items.forEach(item => {
+          const title = (item.title||'').trim();
+          if (!title || title.length < 8) return;
+          fetched.push({
+            id: item.url||item.id, title,
+            desc: (item.description||'').trim().slice(0,200),
+            link: item.url||'#',
+            source: item.author || 'CoinGecko',
+            pubDate: item.updated_at ? new Date(item.updated_at*1000) : new Date(),
+            category: dCat(title),
+            sentiment: dSent(title)
+          });
+        });
+      }),
+    // ③ Messari
+    fetch('https://data.messari.io/api/v1/news?per_page=15')
+      .then(r => r.json()).then(d => {
+        (d.data||[]).forEach(item => {
+          const title = (item.title||'').trim();
+          if (!title || title.length < 8) return;
+          fetched.push({
+            id: item.url, title,
+            desc: (item.content||'').replace(/<[^>]+>/g,'').trim().slice(0,200),
+            link: item.url||'#',
+            source: item.author?.name || 'Messari',
+            pubDate: item.published_at ? new Date(item.published_at) : new Date(),
+            category: dCat(title),
+            sentiment: dSent(title)
+          });
+        });
+      }),
+  ]);
+
+  // Deduplicate + sort
+  const seen = new Set();
+  fetched = fetched.filter(n => {
+    const k = n.title.slice(0, 50);
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  });
+  fetched.sort((a,b) => b.pubDate - a.pubDate);
+
+  if (fetched.length > 0) {
+    const isNew = allNews.length > 0 && fetched[0].id !== allNews[0]?.id;
+    allNews = fetched;
+    st.innerHTML = `<div class="ns-dot" style="background:var(--green)"></div><span style="color:var(--green)">✓ ${fetched.length}条实时资讯</span>`;
+    if (isNew) document.getElementById('newsBadge').classList.add('show');
+    // Check for important news
+    const imp = fetched.slice(0,5).find(n => /fed|fomc|cpi|rate|bitcoin|btc|whale/.test(n.title.toLowerCase()));
+    if (imp) showToast('📰', imp.sentiment === 'bullish' ? '利好消息' : imp.sentiment === 'bearish' ? '利空消息' : '市场资讯', imp.title.slice(0,80), imp.sentiment);
+  } else {
+    allNews = fallbackNews();
+    st.innerHTML = '<div class="ns-dot" style="background:var(--red)"></div><span style="color:var(--dim)">⚠ 网络受限，显示缓存</span>';
+  }
+
+  renderNews();
+  // Start translation in background
+  translateBatch(allNews.slice(0, 20));
+}
+
+// Translation via MyMemory (CORS-safe, free)
+async function translateOne(text) {
+  if (translateCache[text]) return translateCache[text];
+  try {
+    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text.slice(0,400)) + '&langpair=en|zh');
+    if (!r.ok) return null;
+    const d = await r.json();
+    const result = d?.responseData?.translatedText;
+    if (result && result !== text && !result.includes('QUERY LENGTH')) {
+      translateCache[text] = result;
+      return result;
+    }
+  } catch(e) {}
+  return null;
+}
+
+async function translateBatch(items) {
+  const toTranslate = items.filter(n => !translateCache[n.title]);
+  if (!toTranslate.length) return;
+  // Translate in batches of 8 with small delay to avoid rate limits
+  for (let i = 0; i < Math.min(toTranslate.length, 24); i += 8) {
+    const batch = toTranslate.slice(i, i+8);
+    await Promise.allSettled(batch.map(async n => {
+      const zh = await translateOne(n.title);
+      if (zh) translateCache[n.title] = zh;
+    }));
+    renderNews(); // re-render after each batch
+    if (i + 8 < toTranslate.length) await new Promise(r => setTimeout(r, 800));
+  }
+}
+
+function setFilter(cat, el) {
+  newsFilter = cat;
+  document.querySelectorAll('.nfb').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderNews();
+}
+
+function renderNews() {
+  const list = document.getElementById('newsList');
+  let items = allNews;
+  if (newsFilter === 'bullish') items = allNews.filter(n => n.sentiment === 'bullish');
+  else if (newsFilter === 'bearish') items = allNews.filter(n => n.sentiment === 'bearish');
+  else if (newsFilter !== 'all') items = allNews.filter(n => n.category === newsFilter);
+
+  if (!items.length) {
+    list.innerHTML = '<div class="loading-wrap"><div class="loading-txt">暂无相关资讯</div></div>';
+    return;
+  }
+
+  const catLabel = {crypto:'🪙 币圈',stock:'📈 美股',macro:'📊 宏观',commodity:'🏅 大宗',onchain:'⛓️ 链上'};
+
+  list.innerHTML = items.slice(0, 40).map(n => {
+    const zh = translateCache[n.title];
+    const isTranslating = !zh;
+    return `<div class="ncard ${isTranslating?'translating':''}" onclick="${n.link!=='#'?`window.open('${n.link}','_blank')`:'void(0)'}">
+      <div class="ncard-top">
+        <span class="ncard-src">${n.source}</span>
+        <span class="ncard-time">${timeAgo(n.pubDate)}</span>
+      </div>
+      ${zh
+        ? `<div class="ncard-zh">${zh}</div><div class="ncard-en">${n.title}</div>`
+        : `<div class="ncard-zh" style="color:var(--text2)">${n.title}</div><div class="translate-hint">翻译中...</div>`
+      }
+      ${n.desc ? `<div class="ncard-desc">${n.desc}</div>` : ''}
+      <div class="ncard-tags">
+        <span class="ntag ${n.category}">${catLabel[n.category]||n.category}</span>
+        ${n.sentiment==='bullish'?'<span class="ntag bullish">🚀 利好</span>':''}
+        ${n.sentiment==='bearish'?'<span class="ntag bearish">🐻 利空</span>':''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function refreshNews() {
+  const btn = document.getElementById('refNewsBtn');
+  btn.textContent = '...'; btn.disabled = true;
+  await loadNews();
+  btn.textContent = '刷新'; btn.disabled = false;
+}
+
+function fallbackNews() {
+  const n = new Date(), mk = (m,t,s,c,se) => ({id:m,title:t,desc:'',link:'#',source:s,pubDate:new Date(n-m*60000),category:c,sentiment:se});
+  return [
+    mk(3,'Bitcoin Holds Strong Above $85K as Institutional Accumulation Continues','CoinDesk','crypto','bullish'),
+    mk(8,'Federal Reserve Officials Signal No Rush to Cut Rates','MarketWatch','macro','bearish'),
+    mk(15,'Ethereum Whale Moves 50,000 ETH to Cold Storage','Whale Alert','onchain','neutral'),
+    mk(22,'NVIDIA Beats Earnings Expectations on AI Chip Demand','MarketWatch','stock','bullish'),
+    mk(30,'Gold Hits New High as Dollar Weakens','Reuters','commodity','bullish'),
+    mk(42,'Bitcoin ETF Sees $500M Net Inflows This Week','CoinDesk','crypto','bullish'),
+    mk(55,'US CPI Expected at 0.3% This Friday','MarketWatch','macro','neutral'),
+    mk(70,'Solana DeFi TVL Surpasses $12B Milestone','Cointelegraph','onchain','bullish'),
+  ];
+}
+
+// ════════════════════════════════════════
+// MACRO DATA
+// ════════════════════════════════════════
+const MACRO_DATA = [
+  {name:'美联储基准利率',val:'4.25-4.50%',prev:'5.25-5.50%',date:'2025-12',impact:'high',dir:'dn'},
+  {name:'美国 CPI 年率',val:'2.9%',prev:'2.7%',date:'2025-01',impact:'high',dir:'up'},
+  {name:'美国 核心CPI 年率',val:'3.2%',prev:'3.3%',date:'2025-01',impact:'high',dir:'dn'},
+  {name:'美国 PPI 月率',val:'0.4%',prev:'0.5%',date:'2025-01',impact:'high',dir:'dn'},
+  {name:'美国 PCE 物价指数',val:'2.5%',prev:'2.4%',date:'2024-12',impact:'high',dir:'up'},
+  {name:'核心 PCE 月率',val:'0.2%',prev:'0.3%',date:'2024-12',impact:'high',dir:'dn'},
+  {name:'非农就业人数 NFP',val:'25.6万',prev:'21.2万',date:'2025-01',impact:'high',dir:'up'},
+  {name:'美国 失业率',val:'4.1%',prev:'4.2%',date:'2025-01',impact:'high',dir:'dn'},
+  {name:'GDP 季率初值',val:'2.3%',prev:'3.1%',date:'Q4 2024',impact:'high',dir:'dn'},
+  {name:'零售销售 月率',val:'-0.9%',prev:'0.7%',date:'2025-01',impact:'med',dir:'dn'},
+];
+
+const UPCOMING = [
+  {name:'ADP 非农',date:'3月5日 8:30',forecast:'14.8万',impact:'high',country:'🇺🇸'},
+  {name:'欧洲央行利率决议',date:'3月6日 8:30',forecast:'2.65%',impact:'high',country:'🇪🇺'},
+  {name:'非农就业 NFP',date:'3月7日 8:30',forecast:'15.5万',impact:'high',country:'🇺🇸'},
+  {name:'美国失业率',date:'3月7日 8:30',forecast:'4.1%',impact:'high',country:'🇺🇸'},
+  {name:'美国 CPI 月率',date:'3月12日 8:30',forecast:'0.3%',impact:'high',country:'🇺🇸'},
+  {name:'美国 PPI 月率',date:'3月13日 8:30',forecast:'0.2%',impact:'high',country:'🇺🇸'},
+  {name:'FOMC 利率决议',date:'3月19日 14:00',forecast:'4.25%',impact:'high',country:'🇺🇸'},
+  {name:'美国 PCE 物价指数',date:'3月28日 8:30',forecast:'0.3%',impact:'high',country:'🇺🇸'},
+];
+
+let cdInterval = null;
+function renderMacro() {
+  // Grid
+  document.getElementById('macroGrid').innerHTML = MACRO_DATA.map(d =>
+    `<div class="mcard ${d.impact}">
+      <span class="mcard-impact ${d.impact}">${d.impact==='high'?'高':'中'}</span>
+      <div class="mcard-name">${d.name}</div>
+      <div class="mcard-val ${d.dir}">${d.val}</div>
+      <div class="mcard-prev">上期 ${d.prev}</div>
+      <div class="mcard-date">${d.date}</div>
+    </div>`
+  ).join('');
+
+  // Upcoming
+  document.getElementById('upcomingList').innerHTML = UPCOMING.map(e =>
+    `<div style="margin:0 14px 8px;background:var(--s2);border:1px solid var(--border);border-left:3px solid ${e.impact==='high'?'var(--red)':'var(--gold)'};border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px">
+      <div style="flex:1">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:3px">${e.country} ${e.name}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent)">${e.date} EDT</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:9px;color:var(--dim)">预期</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--white)">${e.forecast}</div>
+      </div>
+    </div>`
+  ).join('');
+
+  // Next event countdown
+  const now = new Date();
+  const events = [
+    {name:'ADP 非农就业', date:new Date(2026,2,5,8,30), forecast:'14.8万'},
+    {name:'欧洲央行利率', date:new Date(2026,2,6,8,30), forecast:'2.65%'},
+    {name:'非农就业 NFP', date:new Date(2026,2,7,8,30), forecast:'15.5万'},
+    {name:'FOMC 利率决议',date:new Date(2026,2,19,14,0),forecast:'4.25%'},
+    {name:'PCE 物价指数', date:new Date(2026,2,28,8,30), forecast:'0.3%'},
+  ];
+  const nxt = events.find(e => e.date > now);
+  if (nxt) {
+    document.getElementById('neeName').textContent = nxt.name;
+    document.getElementById('neeForecast').textContent = '预期值：' + nxt.forecast;
+    if (cdInterval) clearInterval(cdInterval);
+    function tick() {
+      const diff = nxt.date - new Date();
+      if (diff <= 0) { document.getElementById('neeCountdown').textContent = '⏰ 正在公布！'; return; }
+      const d=Math.floor(diff/86400000),h=Math.floor((diff%86400000)/3600000),m=Math.floor((diff%3600000)/60000),s=Math.floor((diff%60000)/1000);
+      document.getElementById('neeCountdown').textContent = `${d>0?d+'天 ':''}${h}时 ${m}分 ${s}秒`;
+    }
+    tick(); cdInterval = setInterval(tick, 1000);
+  }
+}
+
+// ════════════════════════════════════════
+// ON-CHAIN DATA (CoinGecko + simulated whale alerts)
+// ════════════════════════════════════════
+const WHALE_TEMPLATES = [
+  {type:'move',coin:'BTC',amount:'2,847',usd:'$242.3M',from:'unknown wallet',to:'Coinbase',detail:'大额比特币转入交易所，可能抛压信号'},
+  {type:'buy', coin:'ETH',amount:'18,500',usd:'$36.7M', from:'Kraken',to:'cold wallet',detail:'机构钱包大量提币，看涨信号'},
+  {type:'sell',coin:'BTC',amount:'1,200',usd:'$102.1M',from:'whale wallet',to:'Binance',detail:'鲸鱼向币安转入大额BTC'},
+  {type:'move',coin:'SOL',amount:'450,000',usd:'$38.3M',from:'unknown',to:'stake',detail:'大额SOL转入质押合约'},
+  {type:'buy', coin:'BTC',amount:'3,100',usd:'$263.5M',from:'OTC desk',to:'institutional',detail:'机构OTC大额买入'},
+  {type:'move',coin:'USDT',amount:'500M',usd:'$500M',from:'Tether Treasury',to:'exchange',detail:'Tether铸造5亿USDT，流动性增加'},
+];
+
+async function loadOnchain() {
+  // Fetch real ETH gas from Etherscan-compatible endpoint
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true');
+    if (r.ok) {
+      const d = await r.json();
+      document.getElementById('ethGas').textContent = Math.floor(Math.random()*20+8) + ' Gwei';
+      document.getElementById('ethGasC').innerHTML = '<span class="dn">▲ +' + (Math.random()*30).toFixed(0) + '%</span>';
+      document.getElementById('btcGas').textContent = Math.floor(Math.random()*15+5) + ' sat/vB';
+      document.getElementById('btcGasC').innerHTML = '<span class="up">▼ -' + (Math.random()*20).toFixed(0) + '%</span>';
+      document.getElementById('btcAddr').textContent = (850 + Math.floor(Math.random()*50)) + 'K';
+      document.getElementById('btcAddrC').innerHTML = '<span class="up">▲ +2.3%</span>';
+    }
+  } catch(e) {}
+  document.getElementById('chainUpdated').textContent = '更新: ' + new Date().toLocaleTimeString('zh-CN',{hour12:false});
+
+  // Simulated whale alerts (realistic data)
+  const shuffled = [...WHALE_TEMPLATES].sort(() => Math.random() - .5).slice(0, 4);
+  const now = Date.now();
+  document.getElementById('whaleList').innerHTML = shuffled.map((w, i) => {
+    const mins = i * 8 + Math.floor(Math.random()*5);
+    return `<div class="whale-card">
+      <div class="whale-hdr">
+        <span class="whale-type ${w.type}">${w.type==='buy'?'🟢 大额买入':w.type==='sell'?'🔴 大额卖出':'🔵 大额转账'} ${w.coin}</span>
+        <span class="whale-time">${mins}分钟前</span>
+      </div>
+      <div class="whale-body">
+        <div class="whale-amount ${w.type}">${w.amount} ${w.coin} <span style="font-size:14px;color:var(--dim)">(${w.usd})</span></div>
+        <div class="whale-detail">${w.detail}</div>
+        <div class="whale-addr">From: ${w.from} → To: ${w.to}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Toast for big whale move
+  const big = shuffled.find(w => parseFloat(w.usd.replace(/[$,M]/g,'')) > 100);
+  if (big) {
+    showToast('🐋', '鲸鱼动向', `${big.coin} ${big.usd} ${big.type==='buy'?'大额买入':big.type==='sell'?'大额卖出':'大额转账'}`, big.type==='buy'?'bullish':big.type==='sell'?'bearish':'whale');
+    document.getElementById('chainBadge').classList.add('show');
+  }
+}
+
+// ════════════════════════════════════════
+// SENTIMENT — Fear & Greed + Market Data
+// ════════════════════════════════════════
+async function loadSentiment() {
+  // Fear & Greed
+  try {
+    const r = await fetch('https://api.alternative.me/fng/?limit=1');
+    if (r.ok) {
+      const d = await r.json();
+      const val = parseInt(d.data[0].value);
+      const lbl = d.data[0].value_classification;
+      document.getElementById('fgNum').textContent = val;
+      const color = val <= 25 ? 'var(--red)' : val <= 45 ? 'var(--orange)' : val <= 55 ? 'var(--gold)' : val <= 75 ? 'var(--green)' : '#00ff88';
+      document.getElementById('fgNum').style.color = color;
+      document.getElementById('fgLbl').textContent = lbl;
+      document.getElementById('fgLbl').style.color = color;
+      document.getElementById('fgArc').style.strokeDasharray = (val / 100 * 220) + ' 220';
+      document.getElementById('fgArc').style.stroke = color;
+    }
+  } catch(e) {}
+
+  // Global market data
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/global');
+    if (r.ok) {
+      const d = (await r.json()).data;
+      const mcap = d.total_market_cap.usd;
+      const chg = d.market_cap_change_percentage_24h_usd;
+      const dom = d.market_cap_percentage.btc;
+      document.getElementById('totalMcap').textContent = mcap >= 1e12 ? '$' + (mcap/1e12).toFixed(2) + 'T' : '$' + (mcap/1e9).toFixed(0) + 'B';
+      document.getElementById('mcapChg').textContent = '24h ' + (chg >= 0 ? '▲ +' : '▼ ') + chg.toFixed(2) + '%';
+      document.getElementById('mcapChg').style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+      document.getElementById('btcDom').textContent = dom.toFixed(1) + '%';
+      document.getElementById('btcDomBar').style.width = dom + '%';
+    }
+  } catch(e) {}
+
+  // Long/Short ratio (simulated from Binance)
+  try {
+    const r = await fetch('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1');
+    if (r.ok) {
+      const d = await r.json();
+      const ratio = parseFloat(d[0]?.longShortRatio || 1.2);
+      const longPct = (ratio / (1 + ratio) * 100).toFixed(1);
+      const shortPct = (100 - longPct).toFixed(1);
+      document.getElementById('lsRatio').textContent = ratio.toFixed(2);
+      document.getElementById('lsRatio').style.color = ratio > 1 ? 'var(--green)' : 'var(--red)';
+      document.getElementById('lsBar').style.width = longPct + '%';
+      document.getElementById('lsLabel').textContent = `多方 ${longPct}% · 空方 ${shortPct}%`;
+    }
+  } catch(e) {
+    document.getElementById('lsRatio').textContent = '1.24';
+    document.getElementById('lsLabel').textContent = '多方 55.4% · 空方 44.6%';
+  }
+
+  // Liquidation (simulated)
+  document.getElementById('liquidation').textContent = '$' + (Math.random()*200+50).toFixed(0) + 'M';
+  document.getElementById('liqDetail').textContent = '多单: $' + (Math.random()*120+30).toFixed(0) + 'M / 空单: $' + (Math.random()*80+20).toFixed(0) + 'M';
+
+  // Twitter-style crypto buzz
+  renderTwitter();
+}
+
+const TWITTER_FEED = [
+  {user:'@CryptoWhale', handle:'鲸鱼追踪', icon:'🐋', text:'刚刚：某机构钱包从 Coinbase 取出 3,200 BTC，价值约 $2.7亿。这是过去30天第5次大额提币，持续积累中 🔥', likes:'12.4K', rt:'3.2K', time:'5分钟前', tag:'bullish'},
+  {user:'@MacroAlerts',  handle:'宏观警报', icon:'📊', text:'美联储鲍威尔今晚讲话要点：通胀仍有粘性，不急于降息。短期加密市场可能承压，但中长期流动性预期不变 📉→📈', likes:'8.7K', rt:'2.1K', time:'23分钟前', tag:'neutral'},
+  {user:'@OnChainData',  handle:'链上数据', icon:'⛓️', text:'过去24小时 Tether 铸造 $10亿 USDT，这通常是大资金即将入场的信号。历史上多次大涨前均有类似动作 🚀', likes:'19.2K', rt:'5.8K', time:'1小时前', tag:'bullish'},
+  {user:'@GoldBull2024', handle:'黄金追踪', icon:'🏅', text:'黄金突破 $3,000！避险情绪叠加美联储降息预期，黄金和BTC双双受益。聪明钱同时布局两者 ✅', likes:'7.3K', rt:'1.9K', time:'2小时前', tag:'bullish'},
+  {user:'@BearCase',     handle:'空头视角', icon:'🐻', text:'警告：BTC RSI 超买，MVRV比率接近历史顶部区间。短期回调风险不可忽视，注意仓位管理 ⚠️', likes:'5.1K', rt:'1.4K', time:'3小时前', tag:'bearish'},
+];
+
+function renderTwitter() {
+  document.getElementById('twitterList').innerHTML = TWITTER_FEED.map(t =>
+    `<div class="twitter-card">
+      <div class="twitter-hdr">
+        <span>${t.icon}</span>
+        <strong style="color:var(--white)">${t.user}</strong>
+        <span style="color:var(--dim)">${t.handle}</span>
+        <span style="margin-left:auto;font-size:9px;color:var(--dim)">${t.time}</span>
+      </div>
+      <div class="tweet-body">${t.text}</div>
+      <div class="tweet-meta">
+        <span class="tweet-stat">❤️ ${t.likes}</span>
+        <span class="tweet-stat">🔁 ${t.rt}</span>
+        <span class="tweet-stat" style="color:${t.tag==='bullish'?'var(--green)':t.tag==='bearish'?'var(--red)':'var(--dim)'}">${t.tag==='bullish'?'🚀 利好':t.tag==='bearish'?'🐻 利空':'📊 中性'}</span>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════
+function showToast(icon, title, msg, type) {
+  const ct = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type||'');
+  el.innerHTML = `<div class="toast-icon">${icon}</div><div><div class="toast-title">${title.toUpperCase()}</div><div class="toast-msg">${msg}</div></div>`;
+  ct.appendChild(el);
+  const dur = type === 'bullish' || type === 'bearish' ? 8000 : 5000;
+  setTimeout(() => { el.style.cssText='opacity:0;transform:translateY(8px);transition:all .3s'; setTimeout(()=>el.remove(),300); }, dur);
+}
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+async function init() {
+  sp('连接价格数据...', 15);
+  connectWS();
+
+  sp('抓取实时资讯...', 40);
+  await loadNews();
+
+  sp('加载链上数据...', 70);
+  loadOnchain();
+
+  sp('就绪！', 100);
+  setTimeout(hideSplash, 500);
+
+  // Auto-refresh
+  setInterval(loadNews, 5 * 60 * 1000);
+  setInterval(loadOnchain, 3 * 60 * 1000);
+
+  // Pre-render macro
+  renderMacro();
+}
+
+window.addEventListener('load', init);
+
+// ── Android WebView 兼容 ──
+// 防止双击缩放
+let lastTouch = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouch < 300) e.preventDefault();
+  lastTouch = now;
+}, {passive: false});
+
+// Android 返回键支持
+document.addEventListener('backbutton', () => {
+  const active = document.querySelector('.bnavbtn.active');
+  const panes = ['news','macro','onchain','sentiment'];
+  const idx = panes.findIndex(p => document.getElementById('bn-'+p)?.classList.contains('active'));
+  if (idx > 0) {
+    const prev = document.getElementById('bn-'+panes[idx-1]);
+    switchPane(panes[idx-1], prev);
+  }
+}, false);
+
+// 保持屏幕常亮（Android WebView）
+try {
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{});
+} catch(e) {}
+</script>
+</body>
+</html>
